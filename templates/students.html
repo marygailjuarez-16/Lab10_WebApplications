@@ -1,18 +1,29 @@
-<!-- templates/students.html -->
 {% extends 'base.html' %}
 {% block title %}Students{% endblock %}
 {% block content %}
 <h2>Student List</h2>
-<form method="POST" action="{{ url_for('add_student') }}">
-    <input type="text" name="name" placeholder="Full Name" required>
-    <input type="email" name="email" placeholder="Email" required>
-    <button type="submit">Add Student</button>
-</form>
+<p>Logged in as: <strong>{{ current_user.email }}</strong> (Role: <strong>{{ current_user.role }}</strong>)</p>
+
+{% if current_user.role == 'admin' %}
+    <form method="POST" action="{{ url_for('add_student') }}">
+        <input type="text" name="name" placeholder="Full Name" required>
+        <input type="email" name="email" placeholder="Email" required>
+        <button type="submit">Add Student</button>
+    </form>
+{% else %}
+    <p><em>Viewer mode: Read-only access to student records.</em></p>
+{% endif %}
+
 <ul>
     {% for student in students %}
-        <li>{{ student.full_name }} ({{ student.email }})
-            <a href="{{ url_for('delete_student', id=student.id) }}">Delete</a>
+        <li>
+            <strong>{{ student.full_name }}</strong> ({{ student.email }})
+            {% if current_user.role == 'admin' %}
+                <a href="{{ url_for('delete_student', id=student.id) }}">Delete</a>
+            {% endif %}
         </li>
+    {% else %}
+        <li>No students yet.</li>
     {% endfor %}
 </ul>
 {% endblock %}
