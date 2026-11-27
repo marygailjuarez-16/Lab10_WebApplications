@@ -116,4 +116,83 @@ def logout():
 @app.route("/students")
 @login_required
 def students():
-    student_list = Student
+    student_list = Student.query.order_by(Student.full_name).all()
+    return render_template("students.html", students=student_list)
+
+
+@app.route("/add-student", methods=["POST"])
+@login_required
+def add_student():
+    if current_user.role != "admin":
+        flash("Access denied: Only admin users can add students.")
+        return redirect(url_for("students"))
+
+    name = request.form["name"].strip()
+    email = request.form["email"].strip()
+    if not name or not email:
+        flash("Full name and email are required.")
+        return redirect(url_for("students"))
+
+    student = Student(full_name=name, email=email)
+    db.session.add(student)
+    db.session.commit()
+    flash("Student added successfully.")
+    return redirect(url_for("students"))
+
+
+@app.route("/delete-student/<int:id>")
+@login_required
+def delete_student(id):
+    if current_user.role != "admin":
+        flash("Access denied: Only admin users can delete students.")
+        return redirect(url_for("students"))
+
+    student = db.session.get(Student, id)
+    if not student:
+        flash("Student not found.")
+        return redirect(url_for("students"))
+
+    db.session.delete(student)
+    db.session.commit()
+    flash("Student deleted successfully.")
+    return redirect(url_for("students"))
+
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    user = db.session.get(User, current_user.id)
+    form = ProfileForm(obj=user)
+
+    if form.validate_on_submit():
+        user.display_name = (
+            form.display_name.data.strip() if form.display_name.data else None
+        )
+
+        uploaded_file = form.profile_pic.data
+        if uploaded_file and uploaded_file.filename:
+            is_valid, error_msg = allowed_image_file(uploaded_file)
+            if not is_valid:
+                flash(error_msg)
+                return redirect(url_for("profile"))
+
+            safe_name = secure_filename(uploaded_file.filename)
+            stored_filename = f"user_{user.id}_{safe_name}"
+            save_path = os.path.join(
+                app.root_path, app.config["UPLOAD_FOLDER"], stored_filename
+            )
+            uploaded_file.save(save_path)
+            user.image_filename = stored_filename
+
+        db.session.commit()
+        flash("Profile updated successfully.")
+        return redirect(url_for("profile"))
+
+    return render_template("profile.html", form=form, user=user)
+
+
+if __name__ == "__main__":
+    os.makedirs(app.instance_path, exist_ok=True)
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True)
